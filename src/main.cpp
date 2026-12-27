@@ -2,8 +2,10 @@
 // and a spirit level test (ICM-20608-D) on the 2.25" 76x284 ST7789 LCD.
 // Ported from ESP32_D0WD_1 and ESP32C3_LCD_LED_matrix_AHT10.
 //
-// BOOT button: click = hold this page, click again = next page (auto-switching
-// resumes after 10 s); double click = rotate the display 180 degrees (remembered).
+// BOOT button (EN is a hardware reset and cannot be used):
+//   short press   stay on this page for 5 minutes (its page dot turns amber);
+//                 pressed again: next page, and pages turn by themselves again
+//   long press    rotate the display 180 degrees (remembered)
 // Serial keys (115200): 1-7 go to a page, n next page, s screenshot, d demo weather
 // values, g preview other greetings, y rehearse the New Year show.
 #include <Arduino.h>
@@ -21,10 +23,11 @@
 
 static const uint8_t BTN_PIN = 0;  // BOOT, active low
 
-static const unsigned long MANUAL_TIMEOUT_MS = 10000;
+static const unsigned long HOLD_MS = 5UL * 60UL * 1000UL;  // short press
+static const unsigned long SERIAL_HOLD_MS = 10000;         // page picked over serial
 static const unsigned long RENDER_INTERVAL_MS = 33;  // the fireworks need ~30 fps
 static const unsigned long DEBOUNCE_MS = 40;
-static const unsigned long DOUBLE_CLICK_MS = 350;
+static const unsigned long LONG_PRESS_MS = 800;
 
 // To add a page, append it here with how long it stays up.
 struct Page { PageRenderFn render; unsigned long showMs; };
@@ -43,57 +46,68 @@ static const NetJob NET_JOBS[] = {
 };
 
 static size_t currentPage = 0;
-static bool autoMode = true;
-static unsigned long lastButtonMs = 0;
+static bool held = false;  // staying on this page instead of turning
+static unsigned long holdStartMs = 0;
+static unsigned long holdForMs = 0;
 static unsigned long lastAutoSwitchMs = 0;
 static unsigned long lastRenderMs = 0;
 
-static void nextPage() { currentPage = (currentPage + 1) % PAGE_COUNT; }
+static void nextPage() {
+  currentPage = (currentPage + 1) % PAGE_COUNT;
+  lastAutoSwitchMs = millis();
+  Serial.printf("PAGE %u\n", unsigned(currentPage + 1));
+}
+
+static void holdPage(unsigned long ms) {
+  held = true;
+  holdStartMs = millis();
+  holdForMs = ms;
+}
 
 static void render() {
   if (newYearShowing()) uiRenderPage(renderNewYearShow, 0, 0);
-  else uiRenderPage(PAGES[currentPage].render, currentPage, PAGE_COUNT);
+  else uiRenderPage(PAGES[currentPage].render, currentPage, PAGE_COUNT, held);
 }
 
-// True once per debounced press.
-static bool buttonPressed() {
+static void shortPress() {
+  if (held) {
+    held = false;
+    Serial.println(F("BTN: short, pages turn again"));
+    nextPage();
+  } else {
+    holdPage(HOLD_MS);
+    Serial.printf("BTN: short, staying on page %u\n", unsigned(currentPage + 1));
+  }
+}
+
+static void longPress() {
+  Serial.println(F("BTN: long, display rotated"));
+  uiToggleFlip();
+}
+
+// A long press acts as soon as it is long enough, a short one on release.
+static void handleButton() {
   static int lastRaw = HIGH, stable = HIGH;
-  static unsigned long changedMs = 0;
+  static unsigned long changedMs = 0, pressedMs = 0;
+  static bool longDone = false;
   const unsigned long now = millis();
   const int raw = digitalRead(BTN_PIN);
   if (raw != lastRaw) {
     lastRaw = raw;
     changedMs = now;
   }
-  if (now - changedMs >= DEBOUNCE_MS && raw != stable) {
+  if (raw != stable && now - changedMs >= DEBOUNCE_MS) {
     stable = raw;
-    return stable == LOW;
-  }
-  return false;
-}
-
-static void holdPage() {
-  autoMode = false;
-  lastButtonMs = millis();
-}
-
-static void handleButton() {
-  static bool clickPending = false;
-  static unsigned long firstClickMs = 0;
-  const unsigned long now = millis();
-  if (buttonPressed()) {
-    if (clickPending) {
-      clickPending = false;
-      uiToggleFlip();
-    } else {
-      clickPending = true;
-      firstClickMs = now;
+    if (stable == LOW) {
+      pressedMs = now;
+      longDone = false;
+    } else if (!longDone) {
+      shortPress();
     }
   }
-  if (clickPending && now - firstClickMs > DOUBLE_CLICK_MS) {
-    clickPending = false;
-    if (!autoMode) nextPage();
-    holdPage();
+  if (stable == LOW && !longDone && now - pressedMs >= LONG_PRESS_MS) {
+    longDone = true;
+    longPress();
   }
 }
 
@@ -102,11 +116,11 @@ static void handleSerial() {
   const int key = Serial.read();
   if (key >= '1' && key < '1' + int(PAGE_COUNT)) {
     currentPage = key - '1';
-    holdPage();
+    holdPage(SERIAL_HOLD_MS);
     return;
   }
   switch (key) {
-    case 'n': nextPage(); holdPage(); break;
+    case 'n': nextPage(); holdPage(SERIAL_HOLD_MS); break;
     case 'd': weatherDemo(); break;
     case 'g': greetingNextPreview(); break;
     case 'y': newYearRehearse(); break;
@@ -134,13 +148,12 @@ void loop() {
   indoorUpdate();
 
   const unsigned long now = millis();
-  if (!autoMode && now - lastButtonMs >= MANUAL_TIMEOUT_MS) {
-    autoMode = true;
-    lastAutoSwitchMs = now;
-  }
-  if (autoMode && now - lastAutoSwitchMs >= PAGES[currentPage].showMs) {
+  if (held && now - holdStartMs >= holdForMs) {
+    held = false;
+    Serial.println(F("hold over, pages turn again"));
     nextPage();
-    lastAutoSwitchMs = now;
+  } else if (!held && now - lastAutoSwitchMs >= PAGES[currentPage].showMs) {
+    nextPage();
   }
   if (now - lastRenderMs >= RENDER_INTERVAL_MS) {
     lastRenderMs = now;

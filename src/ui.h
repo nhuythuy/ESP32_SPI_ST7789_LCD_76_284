@@ -82,7 +82,8 @@ inline void uiMessage(const char *title, const char *detail) {
 }
 
 // pageCount 0 = full-screen show: no status dots.
-inline void uiRenderPage(PageRenderFn render, size_t page, size_t pageCount) {
+// held = staying on this page: its dot is amber instead of cyan.
+inline void uiRenderPage(PageRenderFn render, size_t page, size_t pageCount, bool held = false) {
   canvas.fillScreen(COL_BG);
   render();
   if (pageCount == 0) {
@@ -93,7 +94,7 @@ inline void uiRenderPage(PageRenderFn render, size_t page, size_t pageCount) {
   const int16_t step = pageCount > 1 ? min(10, 52 / int(pageCount - 1)) : 0;
   for (size_t i = 0; i < pageCount; i++) {
     const int16_t y = 20 + int16_t(i) * step;
-    if (i == page) canvas.fillCircle(STATUS_X, y, 3, COL_ACCENT);
+    if (i == page) canvas.fillCircle(STATUS_X, y, 3, held ? COL_WARN : COL_ACCENT);
     else canvas.drawCircle(STATUS_X, y, 2, COL_LABEL);
   }
   canvas.pushSprite(0, 0);
