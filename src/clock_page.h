@@ -49,7 +49,7 @@ inline void renderClockPage() {
   uiText(date, SIDE_X, 35, COL_TEXT, FONT_VALUE);
   uiText(year, SIDE_X, 55, COL_LABEL, FONT_SMALL);
 
-  const int16_t w = SCR_W - 2 * MARGIN_X;
+  const int16_t w = SCR_W - 2 * MARGIN_X - 6;  // clear of the page dots
   canvas.drawRect(MARGIN_X, 67, w, 6, COL_HAIRLINE);
   canvas.fillRect(MARGIN_X + 1, 68, (w - 2) * min(t.tm_sec, 59) / 59, 4, COL_ACCENT);
 }

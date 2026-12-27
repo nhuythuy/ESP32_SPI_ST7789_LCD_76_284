@@ -4,7 +4,7 @@
   ~/.platformio/penv/bin/python tools/screenshot.py PREFIX [KEYS] [PORT]
 
 KEYS are the serial commands to send (listed in src/main.cpp), default
-"1s2s3s4s5s" (every page). Each "s" saves PREFIX-1.png, PREFIX-2.png, ...; a "."
+"1s2s3s4s5s6s7s" (every page). Each "s" saves PREFIX-1.png, PREFIX-2.png, ...; a "."
 waits one second. Opening the port resets the board, so this first waits until the
 weather and aurora data have been fetched.
 """
@@ -16,7 +16,7 @@ import zlib
 import serial
 
 prefix = sys.argv[1]
-keys = sys.argv[2] if len(sys.argv) > 2 else "1s2s3s4s5s"
+keys = sys.argv[2] if len(sys.argv) > 2 else "1s2s3s4s5s6s7s"
 port = sys.argv[3] if len(sys.argv) > 3 else "/dev/ttyUSB0"
 
 

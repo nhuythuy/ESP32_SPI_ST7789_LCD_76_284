@@ -167,11 +167,7 @@ inline void renderWeatherPage() {
     if (temp <= 0.0f) color = COL_ACCENT;
     else if (temp >= 25.0f) color = COL_WARN;
   }
-  // The degree sign is not in these fonts, so it is drawn as a ring.
-  int16_t x = MARGIN_X + uiText(num, MARGIN_X, HEAD_Y, color, FONT_BIG) + 5;
-  canvas.drawCircle(x + 3, 11, 3, color);
-  canvas.drawCircle(x + 3, 11, 2, color);
-  uiText("C", x + 9, 16, color, FONT_VALUE);
+  uiDegreeC(MARGIN_X + uiText(num, MARGIN_X, HEAD_Y, color, FONT_BIG) + 5, color);
 
   // Forecast: what, then when ("+1" = tomorrow).
   const char *what = "--";

@@ -1,9 +1,10 @@
-// Clock, weather, aurora forecast, season greeting and fireworks on the 2.25" 76x284
-// ST7789 LCD. Ported from ESP32_D0WD_1 and ESP32C3_LCD_LED_matrix_AHT10.
+// Clock, weather, indoor climate (AHT10), aurora forecast, season greeting, fireworks
+// and a spirit level test (ICM-20608-D) on the 2.25" 76x284 ST7789 LCD.
+// Ported from ESP32_D0WD_1 and ESP32C3_LCD_LED_matrix_AHT10.
 //
 // BOOT button: click = hold this page, click again = next page (auto-switching
 // resumes after 10 s); double click = rotate the display 180 degrees (remembered).
-// Serial keys (115200): 1-5 go to a page, n next page, s screenshot, d demo weather
+// Serial keys (115200): 1-7 go to a page, n next page, s screenshot, d demo weather
 // values, g preview other greetings, y rehearse the New Year show.
 #include <Arduino.h>
 
@@ -12,9 +13,11 @@
 #include "clock_page.h"
 #include "net_task.h"
 #include "weather_page.h"
+#include "indoor_page.h"
 #include "aurora_page.h"
 #include "greeting_page.h"
 #include "fireworks_page.h"
+#include "level_page.h"
 
 static const uint8_t BTN_PIN = 0;  // BOOT, active low
 
@@ -26,8 +29,10 @@ static const unsigned long DOUBLE_CLICK_MS = 350;
 // To add a page, append it here with how long it stays up.
 struct Page { PageRenderFn render; unsigned long showMs; };
 static const Page PAGES[] = {
-    {renderClockPage, 8000},    {renderWeatherPage, 6000},   {renderAuroraPage, 6000},
+    {renderClockPage, 8000},    {renderWeatherPage, 6000},   {renderIndoorPage, 6000},
+    {renderAuroraPage, 6000},
     {renderGreetingPage, 5000}, {renderFireworksPage, 10000},
+    {renderLevelPage, 8000},
 };
 static const size_t PAGE_COUNT = sizeof(PAGES) / sizeof(PAGES[0]);
 
@@ -115,6 +120,7 @@ void setup() {
   Serial.println(F("\n--- Clock, weather, aurora on ST7789 76x284 ---"));
   uiBegin();
   pinMode(BTN_PIN, INPUT_PULLUP);
+  indoorBegin();
   wifiBegin();
   netBegin(NET_JOBS, sizeof(NET_JOBS) / sizeof(NET_JOBS[0]));
   lastAutoSwitchMs = millis();
@@ -125,6 +131,7 @@ void loop() {
   handleSerial();
   wifiUpdate();
   clockUpdate();
+  indoorUpdate();
 
   const unsigned long now = millis();
   if (!autoMode && now - lastButtonMs >= MANUAL_TIMEOUT_MS) {

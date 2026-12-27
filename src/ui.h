@@ -68,6 +68,14 @@ inline int16_t uiText(const char *s, int16_t x, int16_t y, uint16_t color,
   return canvas.textWidth(s);
 }
 
+// Degree sign and "C" beside a FONT_BIG value at HEAD_Y. The fonts have no degree
+// sign, so it is drawn as a ring.
+inline void uiDegreeC(int16_t x, uint16_t color) {
+  canvas.drawCircle(x + 3, 11, 3, color);
+  canvas.drawCircle(x + 3, 11, 2, color);
+  uiText("C", x + 9, 16, color, FONT_VALUE);
+}
+
 inline void uiMessage(const char *title, const char *detail) {
   uiText(title, SCR_W / 2, 24, COL_WARN, FONT_VALUE, lgfx::middle_center);
   uiText(detail, SCR_W / 2, 52, COL_LABEL, FONT_SMALL, lgfx::middle_center);
@@ -82,8 +90,9 @@ inline void uiRenderPage(PageRenderFn render, size_t page, size_t pageCount) {
     return;
   }
   canvas.fillCircle(STATUS_X, 7, 3, WiFi.status() == WL_CONNECTED ? COL_OK : COL_ALARM);
+  const int16_t step = pageCount > 1 ? min(10, 52 / int(pageCount - 1)) : 0;
   for (size_t i = 0; i < pageCount; i++) {
-    const int16_t y = 24 + int16_t(i) * 11;
+    const int16_t y = 20 + int16_t(i) * step;
     if (i == page) canvas.fillCircle(STATUS_X, y, 3, COL_ACCENT);
     else canvas.drawCircle(STATUS_X, y, 2, COL_LABEL);
   }
