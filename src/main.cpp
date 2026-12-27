@@ -5,9 +5,10 @@
 // BOOT button (EN is a hardware reset and cannot be used):
 //   short press   stay on this page for 5 minutes (its page dot turns amber);
 //                 pressed again: next page, and pages turn by themselves again
-//   long press    rotate the display 180 degrees (remembered)
+//   long press    (0.8 s, on release) rotate the display 180 degrees (remembered)
+//   3 s press     night mode: only a dim clock; a short or 3 s press ends it
 // Serial keys (115200): 1-7 go to a page, n next page, s screenshot, d demo weather
-// values, g preview other greetings, y rehearse the New Year show.
+// values, g preview other greetings, y rehearse the New Year show, z night mode.
 #include <Arduino.h>
 
 #include "ui.h"
@@ -28,6 +29,7 @@ static const unsigned long SERIAL_HOLD_MS = 10000;         // page picked over s
 static const unsigned long RENDER_INTERVAL_MS = 33;  // the fireworks need ~30 fps
 static const unsigned long DEBOUNCE_MS = 40;
 static const unsigned long LONG_PRESS_MS = 800;
+static const unsigned long NIGHT_PRESS_MS = 3000;
 
 // To add a page, append it here with how long it stays up.
 struct Page { PageRenderFn render; unsigned long showMs; };
@@ -47,6 +49,7 @@ static const NetJob NET_JOBS[] = {
 
 static size_t currentPage = 0;
 static bool held = false;  // staying on this page instead of turning
+static bool nightMode = false;
 static unsigned long holdStartMs = 0;
 static unsigned long holdForMs = 0;
 static unsigned long lastAutoSwitchMs = 0;
@@ -65,12 +68,22 @@ static void holdPage(unsigned long ms) {
 }
 
 static void render() {
-  if (newYearShowing()) uiRenderPage(renderNewYearShow, 0, 0);
+  if (nightMode) uiRenderPage(renderNightPage, 0, 0);
+  else if (newYearShowing()) uiRenderPage(renderNewYearShow, 0, 0);
   else uiRenderPage(PAGES[currentPage].render, currentPage, PAGE_COUNT, held);
 }
 
+static void toggleNight() {
+  nightMode = !nightMode;
+  held = false;
+  lastAutoSwitchMs = millis();  // back on the same page, for its full time
+  Serial.printf("night mode %s\n", nightMode ? "on" : "off");
+}
+
 static void shortPress() {
-  if (held) {
+  if (nightMode) {
+    toggleNight();
+  } else if (held) {
     held = false;
     Serial.println(F("BTN: short, pages turn again"));
     nextPage();
@@ -85,11 +98,11 @@ static void longPress() {
   uiToggleFlip();
 }
 
-// A long press acts as soon as it is long enough, a short one on release.
+// Short and long presses act on release, the 3 s press as soon as it is long enough.
 static void handleButton() {
   static int lastRaw = HIGH, stable = HIGH;
   static unsigned long changedMs = 0, pressedMs = 0;
-  static bool longDone = false;
+  static bool nightDone = false;
   const unsigned long now = millis();
   const int raw = digitalRead(BTN_PIN);
   if (raw != lastRaw) {
@@ -99,15 +112,16 @@ static void handleButton() {
   if (raw != stable && now - changedMs >= DEBOUNCE_MS) {
     stable = raw;
     if (stable == LOW) {
-      pressedMs = now;
-      longDone = false;
-    } else if (!longDone) {
-      shortPress();
+      pressedMs = changedMs;
+      nightDone = false;
+    } else if (!nightDone) {
+      if (changedMs - pressedMs >= LONG_PRESS_MS) longPress();
+      else shortPress();
     }
   }
-  if (stable == LOW && !longDone && now - pressedMs >= LONG_PRESS_MS) {
-    longDone = true;
-    longPress();
+  if (stable == LOW && !nightDone && now - pressedMs >= NIGHT_PRESS_MS) {
+    nightDone = true;
+    toggleNight();
   }
 }
 
@@ -124,6 +138,7 @@ static void handleSerial() {
     case 'd': weatherDemo(); break;
     case 'g': greetingNextPreview(); break;
     case 'y': newYearRehearse(); break;
+    case 'z': toggleNight(); break;
     case 's': uiDumpFrame(); break;
   }
 }
@@ -148,7 +163,9 @@ void loop() {
   indoorUpdate();
 
   const unsigned long now = millis();
-  if (held && now - holdStartMs >= holdForMs) {
+  if (nightMode) {
+    // no page turning
+  } else if (held && now - holdStartMs >= holdForMs) {
     held = false;
     Serial.println(F("hold over, pages turn again"));
     nextPage();

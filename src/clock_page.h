@@ -28,6 +28,16 @@ inline void clockUpdate() {
   }
 }
 
+// Night mode: only the time, in a dark red that is easy on the eyes. The backlight is
+// not on a GPIO, so the picture is dimmed, not the light behind it.
+#define COL_NIGHT 0x6000
+inline void renderNightPage() {
+  char hhmm[6] = "--:--";
+  struct tm t;
+  if (getLocalTime(&t, 0)) strftime(hhmm, sizeof(hhmm), "%H:%M", &t);
+  uiText(hhmm, SCR_W / 2, SCR_H / 2, COL_NIGHT, FONT_BIG, lgfx::middle_center);
+}
+
 // Page: big HH:MM on the left, weekday/date on the right, and the seconds as a bar
 // that fills once a minute.
 inline void renderClockPage() {
