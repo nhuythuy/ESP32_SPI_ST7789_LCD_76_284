@@ -1,0 +1,6 @@
+.pio
+.vscode
+backup/
+
+# Local secrets (WiFi credentials) -- never commit
+src/secrets.h
