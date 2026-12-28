@@ -136,9 +136,8 @@ programming mode with a blank screen. Press EN to get out of it.
 
 ![Night mode](docs/night.png)
 
-Only the time, in dark red. A short press or another 3-second press ends it, and so
-does a restart. The backlight is not controlled by the ESP32, so it stays on behind the
-dark picture.
+Only the time, in orange, with the backlight dimmed to 1 %. A short press or another 3-second press ends it, and so
+does a restart.
 
 ## Wiring
 
@@ -152,7 +151,7 @@ dark picture.
 | DC | GPIO17 (TX2) |
 | RST | GPIO16 (RX2) |
 | VCC / GND | 3V3 / GND |
-| BL (backlight) | GND, which keeps it on. Other modules may need 3V3 instead, so check yours. |
+| BL (backlight) | GPIO4 |
 
 | I2C sensors | ESP32 |
 |---|---|
@@ -163,6 +162,10 @@ dark picture.
 Both sensors share the I2C bus: the AHT10 at address `0x38` and the ICM-20608-D at
 `0x69`. They are optional. Without one, its page says that the sensor does not answer
 and the rest keeps working.
+
+The backlight is dimmed with PWM. On this module BL turns the light on when low and
+draws only 2 mA, so it connects straight to the pin. Other modules differ: check the
+current first, and see the notes at `PIN_BL` in `src/display.h`.
 
 GPIO16 and 17 are not available on ESP32-WROVER modules, which use them for PSRAM.
 
@@ -196,6 +199,7 @@ pio run -e lcd_test -t upload
 |---|---|
 | Pages, their order and duration | `PAGES[]` in `src/main.cpp` |
 | Hold time and press lengths | `HOLD_MS`, `LONG_PRESS_MS`, `NIGHT_PRESS_MS` in `src/main.cpp` |
+| Backlight brightness, day and night | `BACKLIGHT_DAY`, `BACKLIGHT_NIGHT` in `src/main.cpp` |
 | Location for weather and aurora | `WEATHER_LAT`, `WEATHER_LON` in `src/weather_page.h` |
 | Time zone | `TZ_INFO` in `src/clock_page.h`, and `timezone=` in the URL in `src/weather_page.h` |
 | Aurora limits | `KP_POSSIBLE`, `KP_LIKELY`, `KP_STRONG` in `src/aurora_page.h` |

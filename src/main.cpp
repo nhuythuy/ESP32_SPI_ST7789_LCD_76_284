@@ -30,6 +30,8 @@ static const unsigned long RENDER_INTERVAL_MS = 33;  // the fireworks need ~30 f
 static const unsigned long DEBOUNCE_MS = 40;
 static const unsigned long LONG_PRESS_MS = 800;
 static const unsigned long NIGHT_PRESS_MS = 3000;
+static const float BACKLIGHT_DAY = 100;  // percent
+static const float BACKLIGHT_NIGHT = 1;
 
 // To add a page, append it here with how long it stays up.
 struct Page { PageRenderFn render; unsigned long showMs; };
@@ -76,6 +78,9 @@ static void render() {
 static void toggleNight() {
   nightMode = !nightMode;
   held = false;
+  // Draw the new picture first, so that the old page never shows at the wrong level.
+  if (!nightMode) render();
+  displayBacklight(nightMode ? BACKLIGHT_NIGHT : BACKLIGHT_DAY);
   lastAutoSwitchMs = millis();  // back on the same page, for its full time
   Serial.printf("night mode %s\n", nightMode ? "on" : "off");
 }

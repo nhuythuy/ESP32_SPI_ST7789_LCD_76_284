@@ -28,9 +28,9 @@ inline void clockUpdate() {
   }
 }
 
-// Night mode: only the time, in a dark red that is easy on the eyes. The backlight is
-// not on a GPIO, so the picture is dimmed, not the light behind it.
-#define COL_NIGHT 0x6000
+// Night mode: only the time, in a warm orange without blue. The colour is bright on
+// purpose: the backlight does the dimming (BACKLIGHT_NIGHT in main.cpp).
+#define COL_NIGHT 0xFB80
 inline void renderNightPage() {
   char hhmm[6] = "--:--";
   struct tm t;

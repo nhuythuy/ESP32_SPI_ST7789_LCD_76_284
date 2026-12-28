@@ -16,11 +16,15 @@ static const int PIN_CS   = 5;
 static const int PIN_DC   = 17;  // board label TX2
 static const int PIN_RST  = 16;  // board label RX2
 
-// Backlight: -1 = not on a GPIO (BL strapped to a supply rail). If you move BL to
-// a GPIO, set the pin here and the level that turns the light on. Do not drive a
-// bare LED pin directly: a GPIO only delivers a few tens of mA.
-static const int  PIN_BL       = -1;
+// Backlight, dimmed with PWM. On this module BL turns the light on when low and draws
+// only 2 mA, so it is wired straight to the pin. Measure yours first: above ~15 mA it
+// needs a transistor, which also inverts the signal (BL_ON_LEVEL = HIGH). With BL
+// strapped to a supply rail instead, set PIN_BL to -1.
+static const int  PIN_BL       = 4;
 static const bool BL_ON_LEVEL  = LOW;
+static const int  BL_CHANNEL   = 0;
+static const int  BL_PWM_HZ    = 5000;
+static const int  BL_PWM_BITS  = 10;
 
 // --- Panel -------------------------------------------------------------------
 static const int PANEL_W = 76;
@@ -80,13 +84,23 @@ class Lcd : public lgfx::LGFX_Device {
 
 Lcd lcd;
 
+// Backlight brightness in percent, 0 = off.
+inline void displayBacklight(float percent) {
+  if (PIN_BL < 0) return;
+  const int full = (1 << BL_PWM_BITS) - 1;
+  const int on = lroundf(constrain(percent, 0.0f, 100.0f) / 100.0f * full);
+  ledcWrite(BL_CHANNEL, BL_ON_LEVEL == LOW ? full - on : on);
+}
+
 inline bool displayBegin() {
   if (PIN_BL >= 0) {
-    pinMode(PIN_BL, OUTPUT);
-    digitalWrite(PIN_BL, BL_ON_LEVEL);
+    ledcSetup(BL_CHANNEL, BL_PWM_HZ, BL_PWM_BITS);
+    displayBacklight(0);  // dark until there is a picture
+    ledcAttachPin(PIN_BL, BL_CHANNEL);
   }
   const bool ok = lcd.init();
   lcd.setRotation(1);  // landscape, 284x76
   lcd.fillScreen(TFT_BLACK);
+  displayBacklight(100);
   return ok;
 }
