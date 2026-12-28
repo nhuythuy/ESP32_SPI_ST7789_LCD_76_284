@@ -101,7 +101,8 @@ Until the clock has been set, it says "God dag! Have a nice day!".
 
 **New Year show:** on 31 December at 23:59:50 the display counts down from 10,
 whichever page is showing. A minute of fireworks follows, with the new year on top for
-the first 10 seconds. The show is skipped in night mode.
+the first 10 seconds. The show is skipped if night mode was
+switched on by hand that evening.
 
 ### Spirit level
 
@@ -124,7 +125,8 @@ A test page for an ICM-20608-D motion sensor, without calibration.
 | Short | Stay on this page for 5 minutes. The page dot turns amber. |
 | Short, while a page is held | Go to the next page and let the pages turn again |
 | Long (about 1 second, then release) | Rotate the display 180°. Remembered after a restart. |
-| Very long (3 seconds) | Night mode on or off |
+| Very long (3 seconds) | [Night mode](#night-mode) on or off |
+| Short, in night mode | Show the pages again, for 5 minutes during the night hours |
 
 **EN** restarts the board. It is wired to the chip's reset and cannot be given another
 function.
@@ -136,8 +138,20 @@ programming mode with a blank screen. Press EN to get out of it.
 
 ![Night mode](docs/night.png)
 
-Only the time, in orange, with the backlight dimmed to 1 %. A short press or another 3-second press ends it, and so
-does a restart.
+Only the time, in orange, with the backlight dimmed to 1 %.
+
+It switches on by itself at 22:00 and off at 07:00. The button still works:
+
+| Press | From 22:00 to 07:00 | During the day |
+|---|---|---|
+| Short | Shows the pages at full brightness, then goes dark again 5 minutes after the last short press | Ends night mode, if it was switched on by hand |
+| Long (about 1 second) | Rotates the display | Rotates the display |
+| Very long (3 seconds) | Ends night mode until 22:00 the next evening. Press again to switch it back on. | Switches night mode on or off |
+
+- **New Year's Eve:** the automatic night mode waits until 00:05, so the countdown and
+  fireworks are shown.
+- **After a restart at night:** the display starts bright and goes dark once it has the
+  time from the internet, normally within 10 seconds or so.
 
 ## Wiring
 
@@ -200,6 +214,8 @@ pio run -e lcd_test -t upload
 | Pages, their order and duration | `PAGES[]` in `src/main.cpp` |
 | Hold time and press lengths | `HOLD_MS`, `LONG_PRESS_MS`, `NIGHT_PRESS_MS` in `src/main.cpp` |
 | Backlight brightness, day and night | `BACKLIGHT_DAY`, `BACKLIGHT_NIGHT` in `src/main.cpp` |
+| Night mode hours | `NIGHT_START`, `NIGHT_END` in `src/main.cpp`, in minutes after midnight: 22:30 is `22 * 60 + 30`. Set both to the same value to turn the schedule off. |
+| How long a short press lights the display at night | `NIGHT_PEEK_MS` in `src/main.cpp` |
 | Location for weather and aurora | `WEATHER_LAT`, `WEATHER_LON` in `src/weather_page.h` |
 | Time zone | `TZ_INFO` in `src/clock_page.h`, and `timezone=` in the URL in `src/weather_page.h` |
 | Aurora limits | `KP_POSSIBLE`, `KP_LIKELY`, `KP_STRONG` in `src/aurora_page.h` |

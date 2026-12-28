@@ -6,7 +6,9 @@
 //   short press   stay on this page for 5 minutes (its page dot turns amber);
 //                 pressed again: next page, and pages turn by themselves again
 //   long press    (0.8 s, on release) rotate the display 180 degrees (remembered)
-//   3 s press     night mode: only a dim clock; a short or 3 s press ends it
+//   3 s press     night mode on or off: only a dim clock
+// Night mode also follows the clock (NIGHT_START to NIGHT_END). In those hours a short
+// press shows the pages for 5 minutes; a 3 s press ends night mode until the next evening.
 // Serial keys (115200): 1-7 go to a page, n next page, s screenshot, d demo weather
 // values, g preview other greetings, y rehearse the New Year show, z night mode.
 #include <Arduino.h>
@@ -32,6 +34,9 @@ static const unsigned long LONG_PRESS_MS = 800;
 static const unsigned long NIGHT_PRESS_MS = 3000;
 static const float BACKLIGHT_DAY = 100;  // percent
 static const float BACKLIGHT_NIGHT = 1;
+static const int NIGHT_START = 22 * 60;  // automatic night mode, minutes after midnight
+static const int NIGHT_END = 7 * 60;     // (the same value twice = no automatic)
+static const unsigned long NIGHT_PEEK_MS = 5UL * 60UL * 1000UL;  // short press at night
 
 // To add a page, append it here with how long it stays up.
 struct Page { PageRenderFn render; unsigned long showMs; };
@@ -52,6 +57,9 @@ static const NetJob NET_JOBS[] = {
 static size_t currentPage = 0;
 static bool held = false;  // staying on this page instead of turning
 static bool nightMode = false;
+static bool nightHours = false;  // the clock is between NIGHT_START and NIGHT_END
+static bool nightPeek = false;   // pages shown for a moment during the night
+static unsigned long nightPeekMs = 0;
 static unsigned long holdStartMs = 0;
 static unsigned long holdForMs = 0;
 static unsigned long lastAutoSwitchMs = 0;
@@ -75,8 +83,10 @@ static void render() {
   else uiRenderPage(PAGES[currentPage].render, currentPage, PAGE_COUNT, held);
 }
 
-static void toggleNight() {
-  nightMode = !nightMode;
+static void setNight(bool on) {
+  nightPeek = false;
+  if (nightMode == on) return;
+  nightMode = on;
   held = false;
   // Draw the new picture first, so that the old page never shows at the wrong level.
   if (!nightMode) render();
@@ -85,9 +95,33 @@ static void toggleNight() {
   Serial.printf("night mode %s\n", nightMode ? "on" : "off");
 }
 
+// True during the night hours, except on New Year's Eve: the show comes first.
+static bool isNight(const struct tm &t) {
+  const int m = t.tm_hour * 60 + t.tm_min;
+  if (t.tm_mon == 11 && t.tm_mday == 31 && m >= 12 * 60) return false;
+  if (t.tm_mon == 0 && t.tm_mday == 1 && m < 5) return false;
+  if (NIGHT_START <= NIGHT_END) return m >= NIGHT_START && m < NIGHT_END;
+  return m >= NIGHT_START || m < NIGHT_END;
+}
+
+// Switches only when the night hours begin or end, so the button can override it.
+static void nightUpdate() {
+  struct tm t;
+  if (!getLocalTime(&t, 0)) return;
+  if (isNight(t) != nightHours) {
+    nightHours = !nightHours;
+    setNight(nightHours);
+  } else if (nightPeek && millis() - nightPeekMs >= NIGHT_PEEK_MS) {
+    setNight(true);
+  }
+}
+
 static void shortPress() {
+  if (nightPeek) nightPeekMs = millis();  // still in use: another 5 minutes
   if (nightMode) {
-    toggleNight();
+    setNight(false);
+    nightPeek = nightHours;
+    nightPeekMs = millis();
   } else if (held) {
     held = false;
     Serial.println(F("BTN: short, pages turn again"));
@@ -126,7 +160,7 @@ static void handleButton() {
   }
   if (stable == LOW && !nightDone && now - pressedMs >= NIGHT_PRESS_MS) {
     nightDone = true;
-    toggleNight();
+    setNight(!nightMode);
   }
 }
 
@@ -143,7 +177,7 @@ static void handleSerial() {
     case 'd': weatherDemo(); break;
     case 'g': greetingNextPreview(); break;
     case 'y': newYearRehearse(); break;
-    case 'z': toggleNight(); break;
+    case 'z': setNight(!nightMode); break;
     case 's': uiDumpFrame(); break;
   }
 }
@@ -166,6 +200,7 @@ void loop() {
   wifiUpdate();
   clockUpdate();
   indoorUpdate();
+  nightUpdate();
 
   const unsigned long now = millis();
   if (nightMode) {
