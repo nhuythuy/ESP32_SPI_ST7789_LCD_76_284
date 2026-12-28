@@ -142,6 +142,8 @@ dark picture.
 
 ## Wiring
 
+![Wiring diagram](docs/WIRING.svg)
+
 | LCD (ST7789) | ESP32 |
 |---|---|
 | SDA (MOSI) | GPIO23 |
