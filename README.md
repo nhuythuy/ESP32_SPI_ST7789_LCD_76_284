@@ -152,7 +152,7 @@ dark picture.
 | DC | GPIO17 (TX2) |
 | RST | GPIO16 (RX2) |
 | VCC / GND | 3V3 / GND |
-| BL (backlight) | Not controlled by the ESP32. Check your module for how to connect it. |
+| BL (backlight) | GND, which keeps it on. Other modules may need 3V3 instead, so check yours. |
 
 | I2C sensors | ESP32 |
 |---|---|
