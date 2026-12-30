@@ -6,7 +6,8 @@
 #include <time.h>
 
 // One background task does all the blocking HTTPS fetches, one after another: a TLS
-// connection needs ~45 kB of heap, so they must not overlap.
+// connection needs ~45 kB of heap, so they must not overlap. (mqtt_report.h keeps one
+// more open all the time, in its own task.)
 
 struct NetJob {
   const char *name;

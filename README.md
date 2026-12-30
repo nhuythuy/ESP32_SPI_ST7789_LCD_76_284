@@ -153,6 +153,33 @@ It switches on by itself at 22:00 and off at 07:00. The button still works:
 - **After a restart at night:** the display starts bright and goes dark once it has the
   time from the internet, normally within 10 seconds or so.
 
+## MQTT reports
+
+The board sends the AHT10's temperature and humidity to a HiveMQ Cloud broker, encrypted
+and with the broker's certificate checked. Reports go out every 5 minutes, also in night
+mode.
+
+| Topic | Content (retained) |
+|---|---|
+| `nodes/<mac>/data` | the readings |
+| `nodes/<mac>/status` | `online`, or `offline` when the board has been silent for 1 to 1.5 minutes |
+
+`<mac>` is the board's full MAC address, lower case without colons. The serial log shows
+the topic at every start.
+
+```json
+{"ts":"2026-12-29T09:15:00.000Z",
+ "fs":{"temperature":20.1,"humidity":49,"human_detected":null},
+ "node":{"ssid":"...","bssid":"...","ip":"...","rssi":-62}}
+```
+
+- `ts` is UTC. A reading that is missing is `null`. `human_detected` always is, because
+  this board has no presence sensor.
+- `node` is sent once: in the first report after a start, and again when the access point
+  or the IP address has changed.
+
+Broker and login are in `src/secrets.h`. Without a host there, nothing is reported.
+
 ## Wiring
 
 ![Wiring diagram](docs/WIRING.svg)
@@ -193,7 +220,8 @@ GPIO16 and 17 are not available on ESP32-WROVER modules, which use them for PSRA
    cp src/secrets.example.h src/secrets.h
    ```
 
-   `src/secrets.h` is ignored by git, so your passwords are not committed.
+   `src/secrets.h` is ignored by git, so your passwords are not committed. The MQTT broker
+   and its login go in the same file.
 3. Build and flash:
 
    ```bash
@@ -219,6 +247,7 @@ pio run -e lcd_test -t upload
 | Location for weather and aurora | `WEATHER_LAT`, `WEATHER_LON` in `src/weather_page.h` |
 | Time zone | `TZ_INFO` in `src/clock_page.h`, and `timezone=` in the URL in `src/weather_page.h` |
 | Aurora limits | `KP_POSSIBLE`, `KP_LIKELY`, `KP_STRONG` in `src/aurora_page.h` |
+| Time between MQTT reports | `MQTT_INTERVAL_MS` in `src/mqtt_report.h` |
 | Indoor temperature correction | `AHT_TEMP_OFFSET` in `src/indoor_page.h` |
 | Greeting dates and texts | `src/greeting_calendar.h` |
 | LCD pins, offsets and colour order | `src/display.h` |
@@ -251,5 +280,5 @@ own Python already has:
 - Weather: [Open-Meteo](https://open-meteo.com)
 - Aurora: [NOAA Space Weather Prediction Center](https://www.swpc.noaa.gov)
 
-Neither needs an account or a key. Connections are encrypted, but the server
+Neither needs an account or a key. These two connections are encrypted, but the server
 certificates are not checked.

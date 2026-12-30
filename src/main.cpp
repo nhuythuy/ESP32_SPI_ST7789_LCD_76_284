@@ -23,6 +23,7 @@
 #include "greeting_page.h"
 #include "fireworks_page.h"
 #include "level_page.h"
+#include "mqtt_report.h"
 
 static const uint8_t BTN_PIN = 0;  // BOOT, active low
 
@@ -191,6 +192,7 @@ void setup() {
   indoorBegin();
   wifiBegin();
   netBegin(NET_JOBS, sizeof(NET_JOBS) / sizeof(NET_JOBS[0]));
+  mqttBegin();
   lastAutoSwitchMs = millis();
 }
 
